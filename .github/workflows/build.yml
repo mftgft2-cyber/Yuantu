@@ -1,0 +1,22 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip source
+        run: unzip -q YuanTu-source.zip
+      - name: Archive
+        run: xcodebuild -project YuanTu.xcodeproj -scheme YuanTu -configuration Release -destination 'generic/platform=iOS' -archivePath build/Y.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' PROVISIONING_PROFILE_SPECIFIER='' SKIP_INSTALL=NO archive
+      - name: Pack IPA
+        run: mkdir -p build/Payload && cp -R build/Y.xcarchive/Products/Applications/YuanTu.app build/Payload/ && cd build && zip -qry YuanTu-unsigned.ipa Payload
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release delete v1.0.0 --yes || true; gh release create v1.0.0 build/YuanTu-unsigned.ipa --title YuanTu --notes '未签名 IPA，请自签安装'
